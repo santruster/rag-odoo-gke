@@ -89,6 +89,7 @@ jobs:
           cluster_name: infra-cloud-dev-gke
           location: ${{ env.ZONE }}
           project_id: ${{ env.PROJECT_ID }}
+      - uses: google-github-actions/setup-gcloud@v2
       - uses: azure/setup-helm@v4
 
       - name: Namespace and database secret (generated in the cluster, never stored)
@@ -115,6 +116,19 @@ jobs:
 
       - name: postgres
         run: helm upgrade --install postgres helm/charts/postgres -n "$NAMESPACE" --wait --timeout 5m
+
+      # A fresh cluster has an empty database: restore the last backup (if any) before rag-api starts.
+      - name: Restore PostgreSQL from GCS (only into an empty database)
+        run: |
+          tables=$(kubectl -n "$NAMESPACE" exec postgres-0 -- psql -U rag -d rag -tAc \
+            "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public'")
+          if [ "$tables" != "0" ]; then echo "database not empty ($tables tables): no restore"; exit 0; fi
+          if ! gcloud storage cp "gs://${PROJECT_ID}-rag-artifacts/backups/latest.sql" dump.sql 2>/dev/null; then
+            echo "no backup yet: starting with an empty database"; exit 0
+          fi
+          kubectl -n "$NAMESPACE" exec -i postgres-0 -- psql -U rag -d rag -v ON_ERROR_STOP=1 -q < dump.sql
+          kubectl -n "$NAMESPACE" exec postgres-0 -- psql -U rag -d rag -c \
+            "SELECT id, name, is_active FROM versions ORDER BY created_at"
 
       - name: ollama (first start pulls ~3 GB per new PVC)
         run: |

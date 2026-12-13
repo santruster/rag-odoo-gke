@@ -18,12 +18,14 @@ env:
   OLLAMA_MAX_LOADED_MODELS: "2"   # chat + embeddings resident together
   OLLAMA_KEEP_ALIVE: "-1"         # never unload
 
-# No CPU limit on purpose (throttling would only add latency); memory is set
-# from the real working set measured on day 1 (request ~ p95 + 20 %, limit ~ peak + 25 %).
+# No CPU limit on purpose (throttling would only add latency).
+# Memory from the real working set (13/12, both models loaded): 3450 Mi idle, 3679 Mi after
+# 5 RAG answers -> request = 3679 x 1.2 ~ 4.5 Gi. Limit kept at 6 Gi until the peak under
+# concurrency is measured (load test), then limit = peak + 25 %.
 resources:
   requests:
     cpu: "3"
-    memory: 4Gi
+    memory: 4608Mi
   limits:
     memory: 6Gi
 gateResources:

@@ -105,6 +105,9 @@ for role in roles/compute.admin roles/container.admin roles/iam.serviceAccountUs
 done
 gcloud storage buckets add-iam-policy-binding "$TFSTATE_BUCKET" \
   --member="serviceAccount:${DEPLOY_SA}" --role=roles/storage.objectAdmin --format=none
+# PostgreSQL backups (destroy.yml dumps, deploy.yml restores) live in the artifacts bucket.
+gcloud storage buckets add-iam-policy-binding "$ARTIFACTS_BUCKET" \
+  --member="serviceAccount:${DEPLOY_SA}" --role=roles/storage.objectAdmin --format=none
 
 echo "== GitHub OIDC may impersonate both CI accounts"
 for sa in "$CI_SA" "$DEPLOY_SA"; do
@@ -115,6 +118,9 @@ done
 echo "== Runtime: read/write only the artifacts bucket"
 gcloud storage buckets add-iam-policy-binding "$ARTIFACTS_BUCKET" \
   --member="serviceAccount:${RUNTIME_SA}" --role=roles/storage.objectAdmin --format=none
+# gcsfs reads the bucket metadata (storage.buckets.get), which objectAdmin does not include.
+gcloud storage buckets add-iam-policy-binding "$ARTIFACTS_BUCKET" \
+  --member="serviceAccount:${RUNTIME_SA}" --role=roles/storage.legacyBucketReader --format=none
 
 echo "== GKE nodes (default compute SA): pull images, write logs and metrics"
 gcloud artifacts repositories add-iam-policy-binding "$AR_REPO" --project="$PROJECT_ID" \

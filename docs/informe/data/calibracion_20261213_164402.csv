@@ -1,0 +1,15 @@
+part,item,status,wall_s,server_latency_s,prompt_tokens,completion_tokens,abstained,num_thread,gen_tok_s,prompt_tok_s
+A_ask,q1,200,32.88,31.74,1126,254,False,default,,
+A_ask,q2,200,21.98,21.35,1001,173,False,default,,
+A_ask,q3,200,22.14,21.39,881,176,False,default,,
+A_ask,q4,200,15.33,14.71,1050,115,False,default,,
+A_ask,q5,200,11.26,10.63,1028,85,False,default,,
+B_threads,p1,200,10.23,,67,75,,default,9.35,42.89
+B_threads,p2,200,8.75,,70,66,,default,9.36,65.93
+B_threads,p3,200,11.26,,68,86,,default,9.0,66.4
+B_threads,p1,200,19.17,,67,76,,2,8.52,22.79
+B_threads,p2,200,8.96,,70,65,,2,9.0,63.76
+B_threads,p3,200,10.91,,68,83,,2,8.98,66.8
+B_threads,p1,200,14.25,,67,76,,4,11.53,30.17
+B_threads,p2,200,7.18,,70,65,,4,11.75,71.01
+B_threads,p3,200,8.67,,68,83,,4,11.6,77.03

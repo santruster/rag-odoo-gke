@@ -33,10 +33,17 @@ def exists(uri: str) -> bool:
     return fs.exists(path)
 
 
+def _is_local(fs) -> bool:
+    protocols = fs.protocol if isinstance(fs.protocol, (tuple, list)) else (fs.protocol,)
+    return "file" in protocols or "local" in protocols
+
+
 def write_bytes(uri: str, data: bytes) -> None:
     fs, path = _fs(uri)
     parent = posixpath.dirname(path)
-    if parent:
+    # Object stores have no directories: makedirs there only checks the bucket, which needs
+    # storage.buckets.get (objectAdmin alone answers 403 and gcsfs reports "bucket does not exist").
+    if parent and _is_local(fs):
         fs.makedirs(parent, exist_ok=True)
     with fs.open(path, "wb") as fh:
         fh.write(data)

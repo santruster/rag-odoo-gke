@@ -17,7 +17,9 @@ from .textutil import sha256
 
 ABSTAIN_TEXT = "No encuentro esa información en la documentación."
 
-COMMON_OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 4096, "num_predict": 384}
+# num_thread 4: Ollama defaults to PHYSICAL cores (2 on an e2-standard-4); with the 4 vCPUs
+# generation goes from 9.7 to 12.9 tok/s (+33 %, calibration of 13/12 on the real node).
+COMMON_OPTIONS = {"temperature": 0, "seed": 42, "num_ctx": 4096, "num_predict": 384, "num_thread": 4}
 
 PROMPT_BASELINE = (
     "Sos un asistente de soporte de Odoo 18 para usuarios finales. "

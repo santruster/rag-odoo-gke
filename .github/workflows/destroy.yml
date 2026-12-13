@@ -41,6 +41,23 @@ jobs:
           install_components: gke-gcloud-auth-plugin
       - uses: azure/setup-helm@v4
 
+      # The database dies with its PVC: keep requests, versions and grades in GCS between sessions.
+      - name: Back up PostgreSQL to GCS
+        run: |
+          if ! gcloud container clusters describe "$CLUSTER" --zone "$ZONE" --project "$PROJECT_ID" >/dev/null 2>&1; then
+            echo "no cluster: skipping"; exit 0
+          fi
+          gcloud container clusters get-credentials "$CLUSTER" --zone "$ZONE" --project "$PROJECT_ID"
+          if ! kubectl -n rag get pod postgres-0 >/dev/null 2>&1; then
+            echo "::warning::postgres-0 not found: nothing to back up"; exit 0
+          fi
+          stamp=$(date -u +%Y%m%d_%H%M%S)
+          kubectl -n rag exec postgres-0 -- pg_dump -U rag -d rag --clean --if-exists --no-owner > dump.sql
+          [ -s dump.sql ] || { echo "::error::empty dump"; exit 1; }
+          gcloud storage cp dump.sql "gs://${PROJECT_ID}-rag-artifacts/backups/postgres_${stamp}.sql"
+          gcloud storage cp dump.sql "gs://${PROJECT_ID}-rag-artifacts/backups/latest.sql"
+          echo "backup: $(wc -c < dump.sql) bytes -> backups/postgres_${stamp}.sql"
+
       - name: Uninstall charts and delete PVCs
         run: |
           if ! gcloud container clusters describe "$CLUSTER" --zone "$ZONE" --project "$PROJECT_ID" >/dev/null 2>&1; then
