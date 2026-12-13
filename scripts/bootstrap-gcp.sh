@@ -73,6 +73,21 @@ gcloud iam workload-identity-pools providers describe "$PROVIDER_ID" --project="
 WIP=$(gcloud iam workload-identity-pools providers describe "$PROVIDER_ID" --project="$PROJECT_ID" \
   --location=global --workload-identity-pool="$POOL_ID" --format='value(name)')
 
+# A provider left over from an earlier class may only admit ANOTHER repo: GitHub
+# then gets "rejected by the attribute condition" and the CI auth step fails.
+# Never rewrite it silently (it could lock out that other repo): stop and explain.
+CONDITION=$(gcloud iam workload-identity-pools providers describe "$PROVIDER_ID" --project="$PROJECT_ID" \
+  --location=global --workload-identity-pool="$POOL_ID" --format='value(attributeCondition)')
+if [[ "$CONDITION" != *"'${REPO}'"* ]]; then
+  echo "ERROR: provider ${PROVIDER_ID} does not admit ${REPO}. Current condition:" >&2
+  echo "  ${CONDITION}" >&2
+  echo "Fix it (list every repo that still needs it), then run this script again:" >&2
+  echo "  gcloud iam workload-identity-pools providers update-oidc ${PROVIDER_ID} --location=global \\" >&2
+  echo "    --workload-identity-pool=${POOL_ID} --project=${PROJECT_ID} \\" >&2
+  echo "    --attribute-condition=\"assertion.repository in ['${REPO}']\"" >&2
+  exit 1
+fi
+
 echo "== Service accounts"
 ensure_sa ci-artifact-writer "CI image publisher"
 ensure_sa ci-deployer "CI terraform + helm deployer"

@@ -40,7 +40,7 @@ def test_train_creates_a_self_contained_version(tmp_path, monkeypatch):
     for name in ("config.json", "index.npy", "chunks.jsonl", "manifest.json", "eval_runs.csv", "metadata.json"):
         assert artifacts.exists(artifacts.join(folder, name)), name
     rows = list(csv.DictReader(io.StringIO(artifacts.read_text(artifacts.join(folder, "eval_runs.csv")))))
-    assert len(rows) == 2 * 10
-    assert metadata["metrics"]["retrieval"]["hit_doc_at_k"].endswith("/7")
-    assert metadata["metrics"]["repeatability"]["questions_identical_all_runs"] == "10/10"
+    assert len(rows) == 2 * 25
+    assert metadata["metrics"]["retrieval"]["hit_doc_at_k"].endswith("/15")
+    assert metadata["metrics"]["repeatability"]["questions_identical_all_runs"] == "25/25"
     assert metadata["params"]["temperature"] == 0
