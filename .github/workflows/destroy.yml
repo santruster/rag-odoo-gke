@@ -1,0 +1,74 @@
+# Tear everything down at the end of every session (cost control):
+#   1) uninstall the charts and DELETE the PVCs first, so their disks are released
+#      (a disk left behind by a PVC keeps billing after the cluster is gone);
+#   2) terraform destroy;
+#   3) list any disk that is still there.
+# Buckets, Artifact Registry and service accounts are NOT touched (bootstrap-gcp.sh).
+#
+#   gh workflow run destroy.yml
+name: destroy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: gke-dev
+  cancel-in-progress: false
+
+env:
+  PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+  REGION: ${{ vars.GCP_REGION || 'us-central1' }}
+  ZONE: ${{ vars.GCP_ZONE || 'us-central1-a' }}
+  CLUSTER: infra-cloud-dev-gke
+
+jobs:
+  destroy:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v4
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v2
+        with:
+          install_components: gke-gcloud-auth-plugin
+      - uses: azure/setup-helm@v4
+
+      - name: Uninstall charts and delete PVCs
+        run: |
+          if ! gcloud container clusters describe "$CLUSTER" --zone "$ZONE" --project "$PROJECT_ID" >/dev/null 2>&1; then
+            echo "no cluster: skipping"; exit 0
+          fi
+          gcloud container clusters get-credentials "$CLUSTER" --zone "$ZONE" --project "$PROJECT_ID"
+          for ns in rag observability; do
+            for r in $(helm list -n "$ns" -q); do helm uninstall "$r" -n "$ns" --wait --timeout 5m || true; done
+            kubectl delete pvc --all -n "$ns" --wait=false || true
+          done
+          for i in $(seq 1 30); do
+            left=$(kubectl get pv --no-headers 2>/dev/null | wc -l)
+            [ "$left" -eq 0 ] && { echo "all PVs released"; exit 0; }
+            echo "waiting for $left PV(s)..."; sleep 10
+          done
+          echo "::warning::some PVs were not released; check the disks below"
+
+      - uses: hashicorp/setup-terraform@v3
+      - name: terraform destroy
+        working-directory: terraform/envs/dev
+        run: |
+          terraform init -input=false -backend-config="bucket=${PROJECT_ID}-tfstate"
+          terraform destroy -input=false -auto-approve \
+            -var="project_id=$PROJECT_ID" -var="region=$REGION" -var="zone=$ZONE" -var="enable_gke=true"
+
+      - name: Leftover disks (should be empty)
+        run: |
+          gcloud compute disks list --project "$PROJECT_ID" --format="table(name,zone,sizeGb,users)" | tee disks.txt
+          if [ "$(wc -l < disks.txt)" -gt 1 ]; then
+            echo "::error::disks left behind: delete them with gcloud compute disks delete"; exit 1
+          fi

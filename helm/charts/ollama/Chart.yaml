@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ollama
+description: Ollama (qwen2.5:3b + bge-m3, CPU) as a StatefulSet, one replica per node, with an nginx admission gate per pod.
+type: application
+version: 0.1.0
+appVersion: "0.40.18"

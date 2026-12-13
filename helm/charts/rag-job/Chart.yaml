@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rag-job
+description: One-shot rag Job (ingest, build_index, train). Rendered with `helm template` by scripts/run-job.sh.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

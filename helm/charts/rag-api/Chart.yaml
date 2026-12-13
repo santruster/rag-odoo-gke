@@ -1,0 +1,6 @@
+apiVersion: v2
+name: rag-api
+description: rag-api (FastAPI) + the shared ConfigMap and Kubernetes SA used by the rag Jobs.
+type: application
+version: 0.1.0
+appVersion: "1.0.0"

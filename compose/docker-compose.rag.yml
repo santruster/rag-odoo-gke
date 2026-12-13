@@ -1,0 +1,65 @@
+# Local end-to-end stack: PostgreSQL + the same nginx gate used in GKE + rag-api,
+# against the Ollama that already runs on the WSL host (systemd, 127.0.0.1:11434).
+#
+# The gate and the API use the host network so they reach Ollama on 127.0.0.1
+# without exposing Ollama on 0.0.0.0. Ports on the host:
+#   8080 nginx gate -> Ollama     8000 rag-api     127.0.0.1:5432 PostgreSQL
+#
+#   make rag-up       (build + start, waits until healthy)
+#   make rag-down     (stop, KEEP data)      make rag-reset (stop and DELETE data)
+#
+# LLM_MODEL=qwen2.5:1.5b (if pulled) makes functional tests faster; measurements
+# and evaluation are always done with qwen2.5:3b in GKE.
+name: rag
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag-local-only   # local throwaway DB; in GKE it comes from a Secret
+      POSTGRES_DB: rag
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag -d rag"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  ollama-gate:
+    image: nginx:1.27-alpine
+    network_mode: host
+    volumes:
+      - ../helm/charts/ollama/files/nginx.conf:/etc/nginx/nginx.conf:ro
+
+  rag-api:
+    build:
+      context: ../rag
+    image: rag:local
+    network_mode: host
+    environment:
+      PORT: "8000"
+      OLLAMA_URLS: http://127.0.0.1:8080
+      DATABASE_URL: postgresql://rag:rag-local-only@127.0.0.1:5432/rag
+      ARTIFACTS_URI: file:///artifacts
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+      ACTIVE_VERSION_POLL_SECONDS: "5"
+    volumes:
+      - artifacts:/artifacts
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama-gate:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/livez', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:
+  artifacts:

@@ -63,18 +63,49 @@ module "vm" {
   nginx_title     = var.nginx_title
 }
 
-# GKE is optional in dev: classes 1-4 only need the VM. Toggle it on once
-# you reach class 5.
+# GKE for rag-odoo-gke: two pools (see modules/gke/main.tf).
 module "gke" {
   source = "../../modules/gke"
   count  = var.enable_gke ? 1 : 0
 
-  name           = "${local.name_prefix}-gke"
-  zone           = var.zone
-  environment    = "dev"
-  network_id     = module.network.network_id
-  subnetwork_id  = module.network.subnetwork_id
-  max_node_count = 2
+  name          = "${local.name_prefix}-gke"
+  zone          = var.zone
+  environment   = "dev"
+  network_id    = module.network.network_id
+  subnetwork_id = module.network.subnetwork_id
+
+  node_pools = {
+    ollama = {
+      machine_type  = var.ollama_machine_type
+      initial_count = 1
+      min_count     = 0
+      max_count     = var.ollama_max_nodes
+      spot          = true
+      labels        = {}
+      taints        = [{ key = "dedicated", value = "ollama", effect = "NO_SCHEDULE" }]
+    }
+    system = {
+      machine_type  = var.system_machine_type
+      initial_count = 1
+      min_count     = 1
+      max_count     = 2
+      spot          = false
+      labels        = {}
+      taints        = []
+    }
+  }
+}
+
+# Workload Identity: the Kubernetes SA rag/rag (API + Jobs) acts as the Google SA
+# rag-runtime (created by scripts/bootstrap-gcp.sh, read/write on the artifacts
+# bucket only). The binding needs the cluster: the identity pool
+# <project>.svc.id.goog exists only after the first cluster with WI is created.
+resource "google_service_account_iam_member" "rag_workload_identity" {
+  count = var.enable_gke ? 1 : 0
+
+  service_account_id = "projects/${var.project_id}/serviceAccounts/${var.runtime_service_account}@${var.project_id}.iam.gserviceaccount.com"
+  role               = "roles/iam.workloadIdentityUser"
+  member             = "serviceAccount:${module.gke[0].workload_pool}[${var.rag_namespace}/${var.rag_ksa}]"
 }
 
 locals {

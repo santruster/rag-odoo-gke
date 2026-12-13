@@ -1,0 +1,23 @@
+# scripts/run-job.sh sets name, module and args.
+name: ""               # e.g. train-rag-v1-20261216-1012
+module: ""             # ingest | build_index | train
+args: []
+
+image:
+  repository: us-central1-docker.pkg.dev/PROJECT_ID/infra-cloud-template/rag
+  tag: ""
+
+serviceAccount: rag            # created by the rag-api chart (Workload Identity)
+configMap: rag-config          # created by the rag-api chart
+databaseSecret: postgres-auth
+
+activeDeadlineSeconds: 10800   # 3 h: an evaluation of 25 questions x 3 runs on CPU fits with margin
+resources:
+  requests:
+    cpu: 100m
+    memory: 384Mi
+  limits:
+    memory: 1Gi
+
+nodeSelector:
+  pool: system

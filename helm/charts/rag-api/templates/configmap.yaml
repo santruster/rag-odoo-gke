@@ -1,0 +1,9 @@
+# Shared by rag-api and every rag Job (envFrom).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: rag-config
+data:
+  {{- range $k, $v := .Values.config }}
+  {{ $k }}: {{ $v | quote }}
+  {{- end }}

@@ -1,0 +1,46 @@
+# Fixed replicas (1, 2 or 3): no HPA on purpose, see docs. Scale with
+#   kubectl -n rag scale statefulset ollama --replicas=N
+replicas: 1
+
+image:
+  repository: ollama/ollama
+  tag: "0.40.18"          # same version validated locally on 12/12
+gate:
+  image: nginx:1.27-alpine
+  port: 8080
+
+models:
+  chat: qwen2.5:3b
+  embed: bge-m3
+
+env:
+  OLLAMA_NUM_PARALLEL: "1"        # CPU: one generation saturates the node
+  OLLAMA_MAX_LOADED_MODELS: "2"   # chat + embeddings resident together
+  OLLAMA_KEEP_ALIVE: "-1"         # never unload
+
+# No CPU limit on purpose (throttling would only add latency); memory is set
+# from the real working set measured on day 1 (request ~ p95 + 20 %, limit ~ peak + 25 %).
+resources:
+  requests:
+    cpu: "3"
+    memory: 4Gi
+  limits:
+    memory: 6Gi
+gateResources:
+  requests:
+    cpu: 50m
+    memory: 32Mi
+  limits:
+    memory: 64Mi
+
+persistence:
+  size: 10Gi
+  storageClass: standard-rwo
+
+nodeSelector:
+  pool: ollama
+tolerations:
+  - key: dedicated
+    operator: Equal
+    value: ollama
+    effect: NoSchedule

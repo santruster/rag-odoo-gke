@@ -33,15 +33,15 @@ variable "app_source_ranges" {
 }
 
 variable "enable_artifact_registry" {
-  description = "Create the Artifact Registry repository infra-cloud-template. ONE env per project creates it (dev by default); a second one would fail with 409 already exists."
+  description = "Create the Artifact Registry repository. Off: scripts/bootstrap-gcp.sh creates it, so `terraform destroy` never deletes the images."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "enable_vm" {
-  description = "Create the VM + data disk of classes 1-2."
+  description = "Create the VM + data disk of classes 1-2 (not used by rag-odoo-gke)."
   type        = bool
-  default     = true
+  default     = false
 }
 
 variable "enable_gke" {
@@ -60,4 +60,40 @@ variable "nginx_title" {
   description = "Class 2: title of the nginx page (only used while servicio_patron_image is empty)."
   type        = string
   default     = "Probando nginx para servir un sitio web"
+}
+
+# --- rag-odoo-gke ---------------------------------------------------------------
+variable "ollama_machine_type" {
+  description = "Nodes of the ollama pool (one Ollama replica per node)."
+  type        = string
+  default     = "e2-standard-4"
+}
+
+variable "ollama_max_nodes" {
+  description = "Max nodes of the ollama pool = max Ollama replicas (the experiment uses 1, 2 and 3)."
+  type        = number
+  default     = 3
+}
+
+variable "system_machine_type" {
+  description = "Nodes of the system pool (API, PostgreSQL, monitoring, Jobs)."
+  type        = string
+  default     = "e2-standard-2"
+}
+
+variable "runtime_service_account" {
+  description = "Account id of the Google SA used by rag-api and the Jobs (created by scripts/bootstrap-gcp.sh)."
+  type        = string
+  default     = "rag-runtime"
+}
+
+variable "rag_namespace" {
+  type    = string
+  default = "rag"
+}
+
+variable "rag_ksa" {
+  description = "Kubernetes service account of rag-api and the Jobs."
+  type        = string
+  default     = "rag"
 }

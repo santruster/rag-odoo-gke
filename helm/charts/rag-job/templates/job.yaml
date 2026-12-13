@@ -1,0 +1,40 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ required "name is required" .Values.name }}
+  labels:
+    app.kubernetes.io/name: rag-job
+    rag/job: {{ required "module is required" .Values.module }}
+spec:
+  backoffLimit: 0                    # a failed evaluation is inspected, never silently retried
+  activeDeadlineSeconds: {{ .Values.activeDeadlineSeconds }}
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: rag-job
+        rag/job: {{ .Values.module }}
+    spec:
+      restartPolicy: Never
+      serviceAccountName: {{ .Values.serviceAccount }}
+      nodeSelector:
+        {{- toYaml .Values.nodeSelector | nindent 8 }}
+      containers:
+        - name: job
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          command: ["python", "-m", "rag_service.jobs.{{ .Values.module }}"]
+          {{- with .Values.args }}
+          args:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          envFrom:
+            - configMapRef:
+                name: {{ .Values.configMap }}
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.databaseSecret }}
+                  key: DATABASE_URL
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

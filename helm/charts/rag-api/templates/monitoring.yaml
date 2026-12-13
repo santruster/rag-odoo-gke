@@ -1,0 +1,46 @@
+{{- if and .Values.monitoring.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1") }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: rag-api
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: rag-api
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: rag-api
+spec:
+  groups:
+    - name: rag-api
+      rules:
+        # Quality: too many "I don't know" answers (corpus drift, bad version, retrieval broken).
+        - alert: RagHighAbstentionRate
+          expr: |
+            sum(rate(ask_abstentions_total[10m]))
+              / sum(rate(ask_requests_total{status="ok"}[10m]))
+              > {{ .Values.monitoring.abstentionRatio }}
+          for: {{ .Values.monitoring.abstentionFor }}
+          labels:
+            severity: warning
+          annotations:
+            summary: "More than {{ mulf .Values.monitoring.abstentionRatio 100 }}% of answers abstain"
+            description: "Abstention rate {{ "{{" }} $value | humanizePercentage {{ "}}" }} over the last 10 minutes."
+        # Operation: p95 latency of /ask above the threshold measured on the real node.
+        - alert: RagAskLatencyP95High
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(ask_latency_seconds_bucket[10m])))
+              > {{ .Values.monitoring.latencyP95Seconds }}
+          for: {{ .Values.monitoring.latencyFor }}
+          labels:
+            severity: warning
+          annotations:
+            summary: "p95 of /ask above {{ .Values.monitoring.latencyP95Seconds }} s"
+            description: "p95 = {{ "{{" }} $value | humanizeDuration {{ "}}" }}."
+{{- end }}

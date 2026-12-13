@@ -1,0 +1,42 @@
+replicas: 1
+
+image:
+  repository: us-central1-docker.pkg.dev/PROJECT_ID/infra-cloud-template/rag   # set by deploy
+  tag: ""                                                                      # git sha or vX.Y.Z, never latest
+
+# Google SA impersonated through Workload Identity (bootstrap-gcp.sh + Terraform binding).
+serviceAccount:
+  name: rag
+  gcpServiceAccount: rag-runtime@PROJECT_ID.iam.gserviceaccount.com             # set by deploy
+
+config:
+  ARTIFACTS_URI: gs://PROJECT_ID-rag-artifacts                                  # set by deploy
+  OLLAMA_SERVICE: ollama
+  OLLAMA_PORT: "8080"
+  OLLAMA_CHAT_TIMEOUT_SECONDS: "300"
+  OLLAMA_EMBED_TIMEOUT_SECONDS: "120"
+  ACTIVE_VERSION_POLL_SECONDS: "10"
+  RETRY_AFTER_SECONDS: "30"
+  LLM_MODEL: qwen2.5:3b
+  EMBED_MODEL: bge-m3
+
+# Secret with key DATABASE_URL, created outside the repo (see docs/despliegue.md).
+databaseSecret: postgres-auth
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 768Mi
+
+nodeSelector:
+  pool: system
+
+monitoring:
+  enabled: true
+  # Alert thresholds (latency: fixed from the day-1 calibration on the real node).
+  abstentionRatio: 0.4
+  abstentionFor: 30m
+  latencyP95Seconds: 120
+  latencyFor: 10m

@@ -20,3 +20,7 @@ backend.hcl
 .terraform.lock.hcl
 # Class 1 bind-mount data dir (docker run -v "$PWD/datos:/data").
 datos/
+
+# local logs of make doctor / bootstrap
+doctor.log
+bootstrap.log

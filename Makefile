@@ -107,14 +107,14 @@ tf-validate: ## init -backend=false + validate on every root (offline)
 # --- helm / kubernetes ---------------------------------------------------------
 helm-lint: ## helm lint of every chart, GKE values and k3s values
 	@set -e; for c in $(CHARTS); do \
-	  helm lint helm/charts/$$c; \
-	  helm lint helm/charts/$$c -f helm/charts/$$c/values-k3s.yaml; \
+	  helm lint helm/charts/$$c --set name=lint --set module=train --set image.tag=lint; \
+	  if [ -f helm/charts/$$c/values-k3s.yaml ]; then helm lint helm/charts/$$c -f helm/charts/$$c/values-k3s.yaml; fi; \
 	done
 
 helm-template: ## render every chart (no cluster needed)
 	@set -e; for c in $(CHARTS); do \
-	  helm template $$c helm/charts/$$c > /dev/null; \
-	  helm template $$c helm/charts/$$c -f helm/charts/$$c/values-k3s.yaml > /dev/null; \
+	  helm template $$c helm/charts/$$c --set name=lint --set module=train --set image.tag=lint > /dev/null; \
+	  if [ -f helm/charts/$$c/values-k3s.yaml ]; then helm template $$c helm/charts/$$c -f helm/charts/$$c/values-k3s.yaml > /dev/null; fi; \
 	  echo "ok: $$c"; \
 	done
 
@@ -140,3 +140,46 @@ clean: ## delete caches and local terraform dirs (never your data)
 	find . -name "__pycache__" -o -name ".pytest_cache" -o -name ".ruff_cache" | xargs rm -rf
 	for r in $(TF_ROOTS); do rm -rf terraform/$$r/.terraform; done
 	rm -rf contracts/out contracts/cache
+
+# --- rag (trabajo final) ---------------------------------------------------------
+# Local stack against the Ollama of the host. Examples:
+#   make rag-up && make rag-ingest && make rag-index && make rag-train NAME=baseline RUNS=1
+#   make rag-ask Q="¿Cómo cobro un anticipo del 30%?"
+RAG_COMPOSE   := docker compose -f compose/docker-compose.rag.yml
+RAG_URL       ?= http://127.0.0.1:8000
+NAME          ?= rag-v1
+RUNS          ?= 1
+.PHONY: rag-test rag-build rag-up rag-down rag-reset rag-ingest rag-index rag-train rag-ask rag-versions
+
+rag-test: ## pytest of rag/ (API, router, jobs)
+	cd rag && $(PYTEST)
+
+rag-build: ## docker build rag:TAG
+	docker build -t rag:$(TAG) ./rag
+
+rag-up: ## postgres + nginx gate (:8080) + rag-api (:8000), against the host Ollama
+	@curl -sf -o /dev/null http://127.0.0.1:11434/api/tags || { echo "Ollama does not answer on 127.0.0.1:11434 (systemctl status ollama)"; exit 1; }
+	$(RAG_COMPOSE) up -d --build --wait
+
+rag-down: ## stop the local stack, KEEP data
+	$(RAG_COMPOSE) down
+
+rag-reset: ## stop the local stack and DELETE its data (DB + artifacts)
+	$(RAG_COMPOSE) down -v
+
+rag-ingest: ## job: download + hash the Odoo docs slice
+	$(RAG_COMPOSE) run --rm rag-api python -m rag_service.jobs.ingest
+
+rag-index: ## job: chunk + embed the latest corpus
+	$(RAG_COMPOSE) run --rm rag-api python -m rag_service.jobs.build_index
+
+rag-train: ## job: create, evaluate and register a version (NAME=baseline|rag-v1|rag-v2 RUNS=1)
+	$(RAG_COMPOSE) run --rm rag-api python -m rag_service.jobs.train --name $(NAME) --runs $(RUNS) --activate-if-none
+
+rag-ask: ## POST /ask (Q="pregunta" [VERSION=id-or-name])
+	@curl -sf -o /dev/null $(RAG_URL)/livez || { echo "rag-api does not answer on $(RAG_URL) (make rag-up)"; exit 1; }
+	@python3 -c 'import json,sys; d={"question": sys.argv[1]}; v=sys.argv[2]; d.update({"version": v} if v else {}); print(json.dumps(d))' "$(Q)" "$(VERSION)" \
+	  | curl -s -X POST $(RAG_URL)/ask -H 'Content-Type: application/json' -d @- | python3 -m json.tool --no-ensure-ascii
+
+rag-versions: ## GET /versions
+	@curl -s $(RAG_URL)/versions | python3 -m json.tool --no-ensure-ascii

@@ -1,0 +1,21 @@
+image: postgres:16-alpine
+database: rag
+user: rag
+# Created OUTSIDE the repo (never committed), see docs/despliegue.md:
+#   kubectl -n rag create secret generic postgres-auth --from-literal=POSTGRES_PASSWORD=... \
+#     --from-literal=DATABASE_URL=postgresql://rag:...@postgres:5432/rag
+existingSecret: postgres-auth
+
+persistence:
+  size: 10Gi
+  storageClass: standard-rwo
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+nodeSelector:
+  pool: system

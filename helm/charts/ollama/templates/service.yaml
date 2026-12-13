@@ -1,0 +1,16 @@
+# Headless: one DNS A record per READY pod (ollama.<ns>.svc) plus a stable name per
+# pod (ollama-0.ollama.<ns>.svc). rag-api routes across them; the eval job pins one.
+apiVersion: v1
+kind: Service
+metadata:
+  name: ollama
+  labels:
+    app.kubernetes.io/name: ollama
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: ollama
+  ports:
+    - name: http
+      port: {{ .Values.gate.port }}
+      targetPort: gate
