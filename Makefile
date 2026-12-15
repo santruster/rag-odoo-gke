@@ -149,7 +149,7 @@ RAG_COMPOSE   := docker compose -f compose/docker-compose.rag.yml
 RAG_URL       ?= http://127.0.0.1:8000
 NAME          ?= rag-v1
 RUNS          ?= 1
-.PHONY: rag-test rag-build rag-up rag-down rag-reset rag-ingest rag-index rag-train rag-ask rag-versions
+.PHONY: rag-test rag-build rag-up rag-down rag-reset rag-ingest rag-index rag-train rag-ask rag-versions rag-grade rag-finalize rag-grade-local rag-finalize-local
 
 rag-test: ## pytest of rag/ (API, router, jobs)
 	cd rag && $(PYTEST)
@@ -183,3 +183,22 @@ rag-ask: ## POST /ask (Q="pregunta" [VERSION=id-or-name])
 
 rag-versions: ## GET /versions
 	@curl -s $(RAG_URL)/versions | python3 -m json.tool --no-ensure-ascii
+
+# Grading and the replacement rule run on the laptop against the GCS artifacts
+# (needs `gcloud auth application-default login` once). VERSIONS = ids, oldest champion first.
+ARTIFACTS     ?= gs://unlu-ia-castillo-elias-rag-artifacts
+RAG_UV        := cd rag && ARTIFACTS_URI=$(ARTIFACTS) uv run -q --python 3.12 --with-requirements requirements.txt python -m
+
+rag-grade: ## grade distinct answers 0/1/2 (VERSIONS="v... v... v...")
+	@[ -n "$(VERSIONS)" ] || { echo 'set VERSIONS="<id> <id> ..."'; exit 1; }
+	$(RAG_UV) rag_service.jobs.grade --versions $(VERSIONS)
+
+rag-finalize: ## rubric metrics + replacement rule -> metadata.json + report (VERSIONS="baseline rag-v1 rag-v2 ids")
+	@[ -n "$(VERSIONS)" ] || { echo 'set VERSIONS="<id> <id> ..."'; exit 1; }
+	$(RAG_UV) rag_service.jobs.finalize --versions $(VERSIONS) $(FINALIZE_ARGS)
+
+rag-grade-local: ## same as rag-grade, on the local Compose artifacts
+	$(RAG_COMPOSE) run --rm rag-api python -m rag_service.jobs.grade --versions $(VERSIONS)
+
+rag-finalize-local: ## same as rag-finalize, on the local Compose stack (also syncs the local DB)
+	$(RAG_COMPOSE) run --rm rag-api python -m rag_service.jobs.finalize --versions $(VERSIONS) $(FINALIZE_ARGS)

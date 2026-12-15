@@ -96,6 +96,25 @@ class Store:
                 ],
             )
 
+    async def upsert_grades(self, rows: list[dict]) -> None:
+        if not rows:
+            return
+        async with self.pool.connection() as conn, conn.cursor() as cur:
+            await cur.executemany(
+                "INSERT INTO grades (question_id, answer_sha256, score, grader, ts) VALUES (%s, %s, %s, %s, %s) "
+                "ON CONFLICT (question_id, answer_sha256) DO UPDATE SET score = EXCLUDED.score, "
+                "grader = EXCLUDED.grader, ts = EXCLUDED.ts",
+                [(r["question_id"], r["answer_sha256"], int(r["score"]), r["grader"], r["ts"]) for r in rows],
+            )
+
+    async def apply_grades_to_evaluations(self, version_id: str) -> None:
+        async with self.pool.connection() as conn:
+            await conn.execute(
+                "UPDATE evaluations e SET score = g.score FROM grades g "
+                "WHERE e.version_id = %s AND g.question_id = e.question_id AND g.answer_sha256 = e.answer_sha256",
+                (version_id,),
+            )
+
     # --- request log ----------------------------------------------------------------
     async def log_request(self, answer: Answer | None, question: str, status: str, latency_s: float,
                           version_id: str | None) -> None:

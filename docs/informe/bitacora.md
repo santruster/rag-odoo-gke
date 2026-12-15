@@ -86,3 +86,26 @@ Cada entrada: fecha, entorno, qué se midió y el resultado tal cual salió.
 - **Umbral de la alerta de latencia:** se mantiene p95 > 120 s durante 10 min. Una consulta sola tarda ≤ 72 a 83 s (p95);
   con la cola máxima por réplica (1 en curso + 1 esperando) el peor caso es ~2× ≈ 160 s. Superar 120 s de p95 sostenido
   indica cola persistente, no una consulta larga. El timeout de 300 s hacia Ollama cubre ese peor caso.
+- **Destroy** (destroy.yml): backup de PostgreSQL a GCS → desinstalar charts y borrar PVC → terraform destroy
+  → control de discos huérfanos: **12m06s**, todo en verde en el primer intento.
+- Sesión completa (deploy → jobs → calibración → destroy): ~2 h 50 min de clúster encendido.
+
+## 2026-12-14 — Prueba de `grade` con las versiones locales del domingo
+- **El puntaje sugerido (datos clave literales) falla en los dos sentidos:**
+  - q03 (rag-v1): sugería 0 porque el modelo dijo "Cantidades entregadas" en vez de "Facturar lo entregado"
+    (es un sinónimo; vale 1). → Agregar alternativas con "/" en datos_clave.
+  - q06 (rag-v1): sugería 2 (estaban los 3 datos literales), pero **mezcla la página de 2 pasos con la de 3 pasos**:
+    nombra la opción "Empaquetar artículos… (2 pasos)", que no existe, y promete una "zona de empaquetado" que solo
+    crea la configuración de 3 pasos. Vale 1. El top 3 traía un fragmento de `delivery_three_steps.html`.
+  - Conclusión: la rúbrica humana es necesaria; la sugerencia solo acelera.
+- **Hallazgo nuevo (recuperación):** páginas casi gemelas (2 pasos / 3 pasos, FIFO / FEFO) contaminan la respuesta
+  aunque la página correcta esté en el top 1. Variante del hallazgo 5 de la PoC. Trabajo futuro: máx. N fragmentos
+  por página, o filtrar el contexto por la página del top 1.
+- q03 sin RAG (baseline): inventa "modificar la cantidad facturada en las facturas existentes". Ejemplo para la sección de ética.
+- `criterios-calificacion.md`: 6 reglas fijadas antes de la evaluación oficial (regla 3: instrucción que lleva a algo
+  inexistente → máximo 1).
+- **finalize (borrador, versiones locales del domingo, 7 válidas, 1 corrida):** baseline 0,14 → rag-v1 0,86;
+  los 5 criterios ✓ → rag-v1 REEMPLAZA (mejoran 5 preguntas, empeoran 0; rechazos 1 → 2; p95 35,7 s ≤ 120 s).
+  Ojo al comparar con la PoC (sections 1,57): ahora se califica con las reglas escritas (la regla 3 baja los "casi
+  correctos" a 1) y ninguna respuesta de rag-v1 llegó a 2. Con 1 corrida, la variación es 0 y el criterio 2 se cumple
+  trivialmente: el miércoles, con 3 corridas, se mide de verdad.

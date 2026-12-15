@@ -11,14 +11,14 @@ set -euo pipefail
 
 : "${PROJECT_ID:?set PROJECT_ID}"
 : "${IMAGE_TAG:?set IMAGE_TAG (git sha or vX.Y.Z pushed by ci.yml)}"
-[ "$#" -ge 1 ] || { echo "usage: $0 <ingest|build_index|train> [args...]" >&2; exit 2; }
+[ "$#" -ge 1 ] || { echo "usage: $0 <ingest|build_index|train|finalize> [args...]" >&2; exit 2; }
 REGION="${REGION:-us-central1}"
 AR_REPO="${AR_REPO:-infra-cloud-template}"
 NAMESPACE="${NAMESPACE:-rag}"
 module="$1"; shift
 
 case "$module" in
-  ingest|build_index|train) ;;
+  ingest|build_index|train|finalize) ;;
   *) echo "unknown job '$module'" >&2; exit 2 ;;
 esac
 

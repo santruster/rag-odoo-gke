@@ -44,3 +44,27 @@ def test_train_creates_a_self_contained_version(tmp_path, monkeypatch):
     assert metadata["metrics"]["retrieval"]["hit_doc_at_k"].endswith("/15")
     assert metadata["metrics"]["repeatability"]["questions_identical_all_runs"] == "25/25"
     assert metadata["params"]["temperature"] == 0
+
+
+def test_finalize_chain_on_local_artifacts(tmp_path, monkeypatch, capsys):
+    import sys
+
+    from rag_service.jobs import finalize, grade
+
+    test_train_creates_a_self_contained_version(tmp_path, monkeypatch)
+    base = f"file://{tmp_path}"
+    versions = sorted(p.name for p in (tmp_path / "versions").iterdir())
+    rag_id = versions[0]
+    rows = grade.version_rows(base, rag_id)
+    graded = [{"question_id": r["id"], "answer_sha256": r["answer_sha256"], "score": "2", "grader": "t",
+               "ts": "2026-12-14T00:00:00+00:00", "answer": r["respuesta"]}
+              for r in rows if r["tipo"] == "valida"]
+    grade.save_grades(base, list({(g["question_id"], g["answer_sha256"]): g for g in graded}.values()))
+
+    monkeypatch.setattr(sys, "argv", ["finalize", "--versions", rag_id])
+    finalize.main()
+    meta = artifacts.read_json(artifacts.join(base, "versions", rag_id, "metadata.json"))
+    assert meta["status"] == "finalized"
+    assert meta["metrics"]["rubric"]["rubric_mean"] == 2.0
+    assert meta["is_winner"] is True
+    assert "Versión ganadora" in capsys.readouterr().out
