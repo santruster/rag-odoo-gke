@@ -35,13 +35,5 @@ done
 
 echo
 for job in "${jobs[@]}"; do
-  kubectl -n "$NAMESPACE" logs "job/$job" | python3 -c '
-import json, sys
-text = sys.stdin.read()
-start = text.rfind("\n{")
-data = json.loads(text[start:]) if start >= 0 else json.loads(text[text.find("{"):])
-t, m = data["timings"], data["metrics"]
-print(f"{data[\"name\"]:<9} {data[\"version_id\"]}  eval {t[\"evaluation_seconds\"]} s  runs {t[\"run_seconds\"]}  "
-      f"latency {m[\"latency_s\"]}  repeatable {m[\"repeatability\"][\"questions_identical_all_runs\"]}")
-'
+  kubectl -n "$NAMESPACE" logs "job/$job" | python3 "$here/job_summary.py"
 done

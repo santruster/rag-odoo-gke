@@ -29,3 +29,11 @@ que cualquier RAG reemplazara al baseline: agregar recuperación y ~1100 tokens 
 (p95 de 12 s a 83 s en GKE). Ese costo es inherente al cambio de arquitectura, no una regresión. El límite relativo
 se mantiene donde tiene sentido (rag-v1 → rag-v2: solo cambia el prompt) y se agrega un tope absoluto
 ligado a lo que el servicio tolera en producción.
+
+## Ajuste del criterio 5 (16/12, después de evaluar y ANTES de calificar)
+
+La latencia de la regla se mide **solo con la corrida 1**. En las corridas 2 y 3 el mismo prompt se repite textual
+y Ollama reutiliza su procesamiento (rag-v1: 40,9 s → 14,2 s de media con el mismo largo de respuesta), algo que
+ningún usuario real obtiene. **El ajuste no cambia ninguna decisión:** con las 3 corridas o con la primera sola,
+rag-v2 es más rápida que rag-v1 y las dos quedan muy por debajo de 120 s.
+La calidad se sigue promediando sobre las 3 corridas, como estaba fijado.

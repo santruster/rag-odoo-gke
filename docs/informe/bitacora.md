@@ -109,3 +109,28 @@ Cada entrada: fecha, entorno, qué se midió y el resultado tal cual salió.
   Ojo al comparar con la PoC (sections 1,57): ahora se califica con las reglas escritas (la regla 3 baja los "casi
   correctos" a 1) y ninguna respuesta de rag-v1 llegó a 2. Con 1 corrida, la variación es 0 y el criterio 2 se cumple
   trivialmente: el miércoles, con 3 corridas, se mide de verdad.
+
+## 2026-12-16 — GKE, evaluación oficial (3 réplicas, una versión por réplica, 3 corridas, num_thread 4)
+| | baseline `v20261216_195654` | rag-v1 `v20261216_195659` | rag-v2 `v20261216_195702` |
+|---|---|---|---|
+| Evaluación total / por corrida | 522 s / 183, 168, 172 | 1426 s / 854, 286, 285 | 1350 s / 821, 266, 263 |
+| Recuperación (página / fragmento / MRR) | – | 15/15 / 10/15 / 0,967 | 15/15 / 10/15 / 0,967 |
+| Cita la página correcta (por corrida) | – | 3, 2, 2 de 15 | **12, 13, 13 de 15** |
+| Fuera / cercanas rechazadas (por corrida) | (ver finalize) | 5/5 y 1/5 | 5/5 y 1/5 |
+| Latencia corrida 1, válidas + cercanas (media) | 8,1 s | 40,9 s | 39,2 s |
+| Latencia corridas 2 y 3 (media) | 7,3 / 7,5 s | 14,2 / 14,2 s | 13,2 / 13,0 s |
+| Respuestas idénticas 1-2 / 1-3 / 2-3 | 17 / 16 / 22 de 25 | 8 / 8 / **25** de 25 | 14 / 14 / **25** de 25 |
+| Respuestas distintas a calificar | – | 42 | 36 |
+
+- **rag-v2 cumple el objetivo de citas** (de 2-3/15 a 12-13/15), pero **no mejora las cercanas** (1/5 en las dos).
+- **Caché de prompts:** las corridas 2 y 3 de las versiones RAG tardan ~1/3 (el procesamiento del prompt de ~1050
+  tokens desaparece; queda casi solo la generación: ~155 tokens / 12,9 tok/s ≈ 12 s) y dan texto idéntico entre sí,
+  distinto de la corrida 1. Ollama informa igual el total de prompt tokens (1043,8 en las 3 corridas), así que esa
+  columna no sirve para detectarlo. El mecanismo interno no se inspeccionó: lo que se afirma es el efecto medido.
+- **Consecuencia para la pregunta 2 del docente:** temperatura 0 + seed fija NO garantiza la misma respuesta;
+  un prompt procesado desde cero y uno reutilizado difieren numéricamente y eso cambia el texto (rag-v1: solo
+  8/25 iguales entre la corrida 1 y las demás). Repetir corridas sí era necesario.
+- **Decisiones:** latencia de la regla solo sobre la corrida 1 (ver criterios-calificacion.md, no cambia decisiones);
+  k6 manda cada consulta con un sufijo único para no medir el caché.
+- Latencia en frío con num_thread 4: 40,9 s (rag-v1) contra 51,9 s del domingo sin num_thread → −21 %.
+- Bug del resumen de `eval_parallel.sh` (comillas escapadas dentro de `python3 -c '...'`): movido a `scripts/job_summary.py`.

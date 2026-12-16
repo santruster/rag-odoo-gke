@@ -10,7 +10,7 @@ Replacement rule: the new version replaces the current champion only if ALL hold
   2. the rise is > VARIATION_FACTOR x the run-to-run variation observed (max of both versions);
   3. more questions improve than get worse (paired, per-question mean over runs);
   4. correct rejections (out-of-scope + nearby) do not go down;
-  5. latency: p95 of valid + nearby <= the operational SLO (alert threshold) AND, when both versions
+  5. latency (first run only, see summarize_version): p95 of valid + nearby <= the operational SLO (alert threshold) AND, when both versions
      share the same architecture (RAG vs RAG), the p95 does not rise more than MAX_P95_INCREASE.
 """
 
@@ -117,7 +117,10 @@ def summarize_version(version_id: str, name: str, rag: bool, rows: list[dict],
     question_means = {
         qid: statistics.mean(score(r) for r in valid if r["id"] == qid) for qid in sorted({r["id"] for r in valid})
     }
-    latencies = [r["latency_s"] for r in rows if r["tipo"] != "fuera"]
+    # Latency only from the FIRST run: from run 2 on, Ollama reuses the work of an exact repeated prompt
+    # (measured 16/12: 40.9 s -> 14.2 s with the same output length), which no real user would get.
+    first_run = runs[0] if runs else 1
+    latencies = [r["latency_s"] for r in rows if r["tipo"] != "fuera" and r["run"] == first_run]
     return VersionSummary(
         version_id=version_id, name=name, rag=rag, runs=runs,
         run_rubric_means=run_means,

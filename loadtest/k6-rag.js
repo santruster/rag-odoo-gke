@@ -13,6 +13,7 @@ const VUS = parseInt(__ENV.VUS || '1', 10);
 const DURATION = __ENV.DURATION || '5m';
 const RETRY_SLEEP = parseFloat(__ENV.RETRY_SLEEP || '5');
 const THINK = parseFloat(__ENV.THINK || '0'); // pause after a successful answer (0 = back-to-back)
+const UNIQUE = (__ENV.UNIQUE || '1') === '1'; // make every prompt unique (see default())
 const QUESTIONS = JSON.parse(open(__ENV.QUESTIONS || '/scripts/questions.json'));
 
 const okLatency = new Trend('ask_ok_latency', true);
@@ -42,7 +43,10 @@ export function setup() {
 }
 
 export default function () {
-  const question = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+  // Each request unique: an exact repeated prompt is served from Ollama's cache (~3x faster, measured
+  // 16/12), which real users with different questions would not get. The suffix barely moves retrieval.
+  const base = QUESTIONS[Math.floor(Math.random() * QUESTIONS.length)];
+  const question = UNIQUE ? `${base} (consulta ${__VU}-${__ITER})` : base;
   const res = http.post(`${TARGET}/ask`, JSON.stringify({ question }), {
     headers: { 'Content-Type': 'application/json' },
     timeout: '360s',

@@ -52,3 +52,10 @@ def test_fewer_rejections_block():
 def test_ungraded_answers_are_reported():
     summary = summarize_version("v1", "rag-v1", True, rows({"q1": "a"}, 50), {})
     assert summary.ungraded == [("q1", "a")]
+
+
+def test_latency_uses_only_the_first_run():
+    cold = rows({"q1": "a"}, 40, runs=1)
+    cached = [dict(r, run=2, latency_s=10) for r in cold]
+    summary = summarize_version("v1", "rag-v1", True, cold + cached, {("q1", "a"): 1})
+    assert summary.p95_valid_nearby == 40
