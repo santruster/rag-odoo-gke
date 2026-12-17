@@ -134,3 +134,16 @@ Cada entrada: fecha, entorno, qué se midió y el resultado tal cual salió.
   k6 manda cada consulta con un sufijo único para no medir el caché.
 - Latencia en frío con num_thread 4: 40,9 s (rag-v1) contra 51,9 s del domingo sin num_thread → −21 %.
 - Bug del resumen de `eval_parallel.sh` (comillas escapadas dentro de `python3 -c '...'`): movido a `scripts/job_summary.py`.
+
+## 2026-12-17 — Calificación y regla de reemplazo (74 respuestas distintas)
+| Versión | Rúbrica (por corrida) | Variación | Completas | Fuera / cercanas | Cita OK | Latencia corrida 1 media / p95 |
+|---|---|---|---|---|---|---|
+| baseline `v20261216_195654` | 0,07 (0,07; 0,07; 0,07) | 0,00 | 0 | 3 / 0 | – | 8,1 / 13,0 s |
+| rag-v1 `v20261216_195659` | 1,07 (1,07; 1,07; 1,07) | 0,00 | 2 | 5 / 1 | 2,3 | 40,9 / 58,1 s |
+| rag-v2 `v20261216_195702` | 1,09 (1,13; 1,07; 1,07) | 0,07 | 3 | 5 / 1 | 12,7 | 39,2 / 55,1 s |
+- rag-v1 vs baseline: **REEMPLAZA** (Δ +1,00; mejoran 13, empeoran 0; rechazos 3 → 6; p95 58,1 s ≤ 120 s).
+- rag-v2 vs rag-v1: **NO reemplaza** (Δ +0,02 < 0,2 y < 2 × 0,07; mejoran 3, empeoran 2).
+- **Ganadora: rag-v1 `v20261216_195659`.** Reporte: `gs://…/reports/finalize_20261217_222709.md`.
+- rag-v2 multiplica por 5 las citas correctas sin cambiar la exactitud: la regla (fijada antes) mide exactitud.
+  No se modifica después de ver el resultado; las citas como criterio quedan para una próxima evaluación.
+- Pendiente: sincronizar la base y activar rag-v1 el viernes (`run-job.sh finalize … --activate`).
