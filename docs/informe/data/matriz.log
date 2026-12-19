@@ -1,0 +1,46 @@
+ollama already at 1 replicas
+cell replicas=1 concurrency=1
+  k6-r1-c1-234221: running (5m + drain) ...
+  ok=4 503=63.6% p50=73.1s p95=105.0s thr=0.69/min mem=3787Mi
+cell replicas=1 concurrency=2
+  k6-r1-c2-234846: running (5m + drain) ...
+  ok=6 503=0.0% p50=107.8s p95=152.1s thr=1.0/min mem=3996Mi
+cell replicas=1 concurrency=5
+  k6-r1-c5-235524: running (5m + drain) ...
+  ok=6 503=96.4% p50=114.7s p95=174.8s thr=0.94/min mem=4162Mi
+cell replicas=1 concurrency=10
+  k6-r1-c10-000226: running (5m + drain) ...
+  ok=5 503=98.8% p50=115.0s p95=212.2s thr=0.78/min mem=4256Mi
+scaling ollama 1 -> 2 ...
+  ready after 207 s
+  ollama-1 on gke-infra-cloud-dev-gke-ollama-8de43c44-glhc: scheduled 98.0 s, init 198.0 s, ready 206.0 s
+cell replicas=2 concurrency=1
+  k6-r2-c1-001324: running (5m + drain) ...
+  ok=8 503=0.0% p50=39.5s p95=58.6s thr=1.48/min mem=4255Mi
+cell replicas=2 concurrency=2
+  k6-r2-c2-001925: running (5m + drain) ...
+  ok=20 503=0.0% p50=26.4s p95=64.8s thr=3.72/min mem=4353Mi
+cell replicas=2 concurrency=5
+  k6-r2-c5-002526: running (5m + drain) ...
+  ok=19 503=74.0% p50=67.6s p95=125.0s thr=2.88/min mem=4566Mi
+cell replicas=2 concurrency=10
+  k6-r2-c10-003239: running (5m + drain) ...
+  ok=20 503=94.2% p50=64.1s p95=111.2s thr=2.96/min mem=4659Mi
+scaling ollama 2 -> 3 ...
+  ready after 227 s
+  ollama-2 on gke-infra-cloud-dev-gke-ollama-8de43c44-fmgp: scheduled 128.0 s, init 218.0 s, ready 226.0 s
+cell replicas=3 concurrency=1
+  k6-r3-c1-004419: running (5m + drain) ...
+  ok=10 503=0.0% p50=27.2s p95=58.2s thr=1.95/min mem=4689Mi
+cell replicas=3 concurrency=2
+  k6-r3-c2-005004: running (5m + drain) ...
+  ok=20 503=0.0% p50=30.0s p95=59.5s thr=3.85/min mem=4689Mi
+cell replicas=3 concurrency=5
+  k6-r3-c5-005554: running (5m + drain) ...
+  ok=39 503=0.0% p50=35.7s p95=104.4s thr=6.15/min mem=4714Mi
+cell replicas=3 concurrency=10
+  k6-r3-c10-010252: running (5m + drain) ...
+  ok=37 503=85.5% p50=52.8s p95=91.3s thr=6.25/min mem=4761Mi
+
+results: /mnt/c/Users/Nextbyn/Documents/TFCurso2/rag-odoo-gke/docs/informe/data/carga_20261218_234217.csv
+starts:  /mnt/c/Users/Nextbyn/Documents/TFCurso2/rag-odoo-gke/docs/informe/data/arranques_20261218_234217.csv

@@ -147,3 +147,40 @@ Cada entrada: fecha, entorno, qué se midió y el resultado tal cual salió.
 - rag-v2 multiplica por 5 las citas correctas sin cambiar la exactitud: la regla (fijada antes) mide exactitud.
   No se modifica después de ver el resultado; las citas como criterio quedan para una próxima evaluación.
 - Pendiente: sincronizar la base y activar rag-v1 el viernes (`run-job.sh finalize … --activate`).
+
+## 2026-12-18 — GKE, matriz de carga, arranques y alerta (versión activa: rag-v1)
+Datos: `data/carga_20261218_234217.csv` (matriz), `data/carga_20261219_011848.csv` (repetición 1 réplica),
+`data/arranques_*.csv`. Celdas de 5 min, k6 dentro del clúster, cada pregunta con un sufijo único.
+
+| Réplicas × concurrencia | ok | % 503 | p50 / p95 | respuestas/min | memoria máx. ollama |
+|---|---|---|---|---|---|
+| 1 × 1 (**contaminada**: se superpuso con la demo de abstención) | 4 | 63,6 | 73,1 / 105,0 s | 0,69 | 3787 Mi |
+| 1 × 2 | 6 | 0 | 107,8 / 152,1 s | 1,00 | 3996 Mi |
+| 1 × 5 | 6 | 96,4 | 114,7 / 174,8 s | 0,94 | 4162 Mi |
+| 1 × 10 | 5 | 98,8 | 115,0 / 212,2 s | 0,78 | 4256 Mi |
+| 2 × 1 | 8 | 0 | 39,5 / 58,6 s | 1,48 | 4255 Mi |
+| 2 × 2 | 20 | 0 | 26,4 / 64,8 s | 3,72 | 4353 Mi |
+| 2 × 5 | 19 | 74,0 | 67,6 / 125,0 s | 2,88 | 4566 Mi |
+| 2 × 10 | 20 | 94,2 | 64,1 / 111,2 s | 2,96 | 4659 Mi |
+| 3 × 1 | 10 | 0 | 27,2 / 58,2 s | 1,95 | 4689 Mi |
+| 3 × 2 | 20 | 0 | 30,0 / 59,5 s | 3,85 | 4689 Mi |
+| 3 × 5 | 39 | 0 | 35,7 / 104,4 s | 6,15 | 4714 Mi |
+| 3 × 10 | 37 | 85,5 | 52,8 / 91,3 s | 6,25 | 4761 Mi |
+| **repetición** 1 × 1 (al final, caché caliente) | 11 | 0 | 18,4 / 69,0 s | 2,12 | 4815 Mi |
+| **repetición** 1 × 2 (al final, caché caliente) | 14 | 0 | 43,4 / 61,3 s | 2,59 | 4891 Mi |
+
+- 0 errores en las 14 celdas: todo lo que no se atiende se rechaza con 503 inmediato (control de admisión OK).
+  Aparecen 503 exactamente cuando la concurrencia supera 2 por réplica (1 × 5, 2 × 5, 3 × 10; 3 × 5 = 5 ≤ 6 → 0 %).
+- **Confusión por caché de prefijos:** la misma celda 1 × 2 dio 1,00 resp/min al principio (caché fría) y 2,59 al final
+  (caché caliente). El sufijo único evita repetir prompts exactos, pero las 20 preguntas base comparten
+  instrucciones + contexto, y Ollama parece reutilizar ese prefijo. El orden de la matriz (1 → 2 → 3 réplicas) mezcla
+  más réplicas con más caché: la escala "en frío" 0,9 → 6,2 (×6,9) está inflada; con caché caliente, 1 réplica da
+  ~2,6 resp/min y 3 réplicas ~6,2 (×2,4, cerca de lineal). Diseño correcto a futuro: reiniciar los pods
+  (o usar preguntas sin contexto compartido) antes de cada celda, o aleatorizar el orden.
+- **Memoria pico bajo carga: 4891 MiB** → límite = 4891 × 1,25 ≈ 6114 MiB ≈ los 6 GiB fijados (se confirma); request 4,5 GiB.
+- **Arranques con nodo spot nuevo (frío, PVC nuevo):** ollama-1 206 s (nodo 98 s), ollama-2 226 s (nodo 128 s).
+- **Arranque "tibio" (PVC conservado):** el autoscaler ya había quitado los nodos → ollama-1 225 s (nodo 105 s),
+  ollama-2 230 s (nodo 107 s). Casi igual que en frío: conservar el PVC solo ahorra los ~12 s de descarga de modelos;
+  el costo está en el nodo nuevo (~100-130 s) y en bajar la imagen de Ollama (~90 s).
+- Demo de abstención (10 min, 2 VU, preguntas fuera de alcance): 91 respuestas, todas abstenciones; se superpuso con
+  la primera celda (de ahí 17 503 y latencias de 80 s: algunas preguntas fuera de alcance pasan el umbral y van al LLM).

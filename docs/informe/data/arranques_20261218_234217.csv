@@ -1,0 +1,3 @@
+kind,from_replicas,to_replicas,pod,node,created,scheduled_s,initialized_s,ready_s
+cold,1,2,ollama-1,gke-infra-cloud-dev-gke-ollama-8de43c44-glhc,2026-12-19T00:09:31Z,98.0,198.0,206.0
+cold,2,3,ollama-2,gke-infra-cloud-dev-gke-ollama-8de43c44-fmgp,2026-12-19T00:40:06Z,128.0,218.0,226.0
